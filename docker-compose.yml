@@ -1,0 +1,16 @@
+name: slotlock-gateway
+
+services:
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-80}:80" # 80이 이미 사용 중이면 GATEWAY_PORT=8080
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+
+# devops-team-project의 api/web과 같은 네트워크. 먼저 생성 필요: docker network create slotlock-net
+networks:
+  default:
+    name: slotlock-net
+    external: true
