@@ -38,13 +38,20 @@ Swagger 문서(`/docs`)는 gateway를 거치지 않습니다. `http://localhost:
 
 ## 로컬에서 실행하기
 
-두 레포를 **같은 폴더 안에 나란히** 받아 둡니다.
+두 레포를 **같은 폴더 안에 나란히** 받아 둡니다. 작업 브랜치는 둘 다 `develop`입니다.
+
+```bash
+git clone -b develop https://github.com/sogang-devops/devops-team-project.git
+git clone -b develop https://github.com/sogang-devops/slotlock-gateway.git
+```
 
 ```text
 팀과제/
 ├── devops-team-project/
 └── slotlock-gateway/      ← 이 레포
 ```
+
+devops-team-project는 처음 실행 전에 `.env`가 필요합니다. 그 레포 README의 "빠르게 실행하기"를 참고합니다.
 
 ```bash
 # 1. 공유 네트워크 생성 (PC당 처음 한 번만)
@@ -98,7 +105,7 @@ docker compose exec gateway nginx -s reload   # 설정 파일만 바뀐 경우
 서버의 GitHub 접근은 이 레포 전용 배포 키(읽기 전용)를 씁니다. 서버에서 새로 clone해야 하면 SSH 별칭 `github-gateway`를 사용합니다.
 
 ```bash
-git clone git@github-gateway:sogang-devops/slotlock-gateway.git
+git clone -b develop git@github-gateway:sogang-devops/slotlock-gateway.git
 ```
 
 ## 라우팅 규칙 바꾸기
@@ -131,7 +138,7 @@ networks:
 | --- | --- | --- |
 | `network slotlock-net declared as external, but could not be found` | 공유 네트워크가 없음 | `docker network create slotlock-net` |
 | `Bind for 0.0.0.0:80 failed: port is already allocated` | 80 포트를 다른 프로그램이 사용 중 | 위의 [80 포트를 이미 쓰고 있다면](#80-포트를-이미-쓰고-있다면) 참고 |
-| 화면이나 API가 `502 Bad Gateway` | `api` 또는 `web` 컨테이너가 꺼져 있음 | devops-team-project에서 `docker compose ps`로 확인 후 실행. 뜨면 몇 초 안에 자동 복구 |
+| 화면이나 API가 `502 Bad Gateway` | `api` 또는 `web` 컨테이너가 꺼져 있음 | devops-team-project에서 `docker compose ps`로 확인 후 실행. 뜨면 10초 안에 자동 복구 |
 | `localhost:3000`이 안 열림 | 정상. 이제 web은 직접 노출되지 않음 | `http://localhost`로 접속 |
 | `localhost/docs`에 Swagger 대신 SlotLock 화면이 뜸 | Swagger는 gateway 라우팅 대상이 아님 (프론트로 전달됨) | `http://localhost:8000/docs` |
 
@@ -144,5 +151,5 @@ docker compose logs gateway --tail=50
 ## 참고
 
 - 2번(서비스)과 3번(gateway)은 순서가 바뀌어도 됩니다. 대상이 아직 없으면 502를 돌려주다가 뜨는 즉시 연결됩니다.
-- gateway는 요청마다 Docker DNS(`127.0.0.11`)로 `api`, `web`의 주소를 다시 조회합니다. 그래서 컨테이너가 재생성되어 IP가 바뀌어도 그대로 동작합니다.
+- gateway는 Docker DNS(`127.0.0.11`)로 `api`, `web`의 주소를 조회하고, 결과를 10초만 기억했다가 다시 조회합니다(`valid=10s`). 그래서 컨테이너가 재생성되어 IP가 바뀌어도 gateway 재시작 없이 길어야 10초 안에 따라갑니다.
 - 설정에 있는 `X-Slotlock-Gateway` 헤더는 무한 루프 방지용이니 지우지 마세요. `web`은 실제 최상위 도메인(.web)과 이름이 같아서, web 컨테이너가 꺼져 있으면 외부 DNS가 루프백 주소를 돌려주고 gateway가 자기 자신에게 요청을 보내게 됩니다.
