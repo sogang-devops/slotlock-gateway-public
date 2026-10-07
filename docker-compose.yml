@@ -9,7 +9,7 @@ services:
     volumes:
       - ./conf.d:/etc/nginx/conf.d:ro
 
-# devops-team-project의 api/web과 같은 네트워크. 먼저 생성 필요: docker network create slotlock-net
+# slotlock-backend의 api, devops-team-project의 web과 같은 네트워크. 먼저 생성 필요: docker network create slotlock-net
 networks:
   default:
     name: slotlock-net
