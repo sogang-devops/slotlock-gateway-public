@@ -13,8 +13,8 @@ SlotLock 서비스의 **입구(리버스 프록시)** 입니다. 브라우저 �
 
 ```text
 브라우저 ──▶ :80  gateway (이 레포)
-                    ├─ /api/*, /health ──▶ api:8000  (devops-team-project)
-                    └─ / (그 외 전부)   ──▶ web:80    (devops-team-project)
+                    ├─ /api/*, /health ──▶ slotlock-backend-api-1:8000
+                    └─ / (그 외 전부)   ──▶ slotlock-frontend-web-1:3000
 
            └──────────── 모두 slotlock-net 네트워크 안 ────────────┘
 ```
@@ -23,9 +23,9 @@ SlotLock 서비스의 **입구(리버스 프록시)** 입니다. 브라우저 �
 
 | 경로 | 전달 대상 | 비고 |
 | --- | --- | --- |
-| `/api/*` | `api:8000` | 백엔드 API. 경로를 그대로 전달 (`/api/auth/login` → `api:8000/api/auth/login`) |
-| `/health` | `api:8000` | 백엔드 헬스체크 |
-| `/` (그 외 전부) | `web:80` | 프론트엔드 화면 |
+| `/api/*` | `slotlock-backend-api-1:8000` | 백엔드 API. 경로를 그대로 전달 |
+| `/health` | `slotlock-backend-api-1:8000` | 백엔드 헬스체크 |
+| `/` (그 외 전부) | `slotlock-frontend-web-1:3000` | 프론트엔드 화면 |
 
 Swagger 문서(`/docs`)는 gateway를 거치지 않습니다. `http://localhost:8000/docs`로 직접 접속합니다.
 
@@ -42,7 +42,8 @@ Swagger 문서(`/docs`)는 gateway를 거치지 않습니다. `http://localhost:
 
 ```text
 팀과제/
-├── devops-team-project/
+├── slotlock-backend/
+├── slotlock-frontend/
 └── slotlock-gateway/      ← 이 레포
 ```
 
@@ -51,7 +52,10 @@ Swagger 문서(`/docs`)는 gateway를 거치지 않습니다. `http://localhost:
 docker network create slotlock-net
 
 # 2. 서비스 실행
-cd devops-team-project
+cd slotlock-backend
+docker compose up -d --build
+
+cd ../slotlock-frontend
 docker compose up -d --build
 
 # 3. gateway 실행
@@ -111,12 +115,13 @@ docker compose exec gateway nginx -t          # "syntax is ok" 확인
 docker compose exec gateway nginx -s reload   # 재시작 없이 반영
 ```
 
-## 다른 레포에서 연결하려면
+## 분리 레포 연결 규칙
 
-프론트·백엔드를 별도 레포로 나눌 때는, 그 레포의 `docker-compose.yml`에 아래 두 가지만 지키면 gateway를 고치지 않고 연결됩니다.
+프론트·백엔드 compose는 공용 네트워크에 연결하고, gateway가 참조하는 고정 컨테이너 이름을 유지합니다.
 
-1. 서비스 이름과 포트 유지: 백엔드는 `api`(8000), 프론트는 `web`(80)
-2. 공용 네트워크 연결:
+1. 백엔드 compose 프로젝트 이름은 `slotlock-backend`, API 서비스는 `api`(8000)여야 합니다.
+2. 프론트 compose 프로젝트 이름은 `slotlock-frontend`, web 서비스는 `web`(3000)이어야 합니다.
+3. 공용 네트워크 연결:
 
 ```yaml
 networks:
@@ -131,8 +136,8 @@ networks:
 | --- | --- | --- |
 | `network slotlock-net declared as external, but could not be found` | 공유 네트워크가 없음 | `docker network create slotlock-net` |
 | `Bind for 0.0.0.0:80 failed: port is already allocated` | 80 포트를 다른 프로그램이 사용 중 | 위의 [80 포트를 이미 쓰고 있다면](#80-포트를-이미-쓰고-있다면) 참고 |
-| 화면이나 API가 `502 Bad Gateway` | `api` 또는 `web` 컨테이너가 꺼져 있음 | devops-team-project에서 `docker compose ps`로 확인 후 실행. 뜨면 몇 초 안에 자동 복구 |
-| `localhost:3000`이 안 열림 | 정상. 이제 web은 직접 노출되지 않음 | `http://localhost`로 접속 |
+| 화면이나 API가 `502 Bad Gateway` | 분리된 API 또는 프론트 컨테이너가 꺼져 있음 | 각 레포에서 `docker compose ps`로 확인 후 실행 |
+| 이전 화면이 계속 보임 | gateway가 구 monorepo의 `web:80`을 바라봄 | 이 레포의 최신 설정을 적용하고 nginx를 reload |
 | `localhost/docs`에 Swagger 대신 SlotLock 화면이 뜸 | Swagger는 gateway 라우팅 대상이 아님 (프론트로 전달됨) | `http://localhost:8000/docs` |
 
 로그 확인:
